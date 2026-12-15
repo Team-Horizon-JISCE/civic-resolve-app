@@ -1,121 +1,152 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import { useEffect } from 'react'
 import './App.css'
+import { AuthProvider } from './context/AuthContext'
+import { normalizeRole, useAuth } from './context/authHooks'
+import { Link, NavigationProvider } from './context/NavigationContext'
+import { useNavigation } from './context/navigationHooks'
+import AdminPanel from './pages/AdminPanel'
+import CitizenDashboard from './pages/CitizenDashboard'
+import ComplaintForm from './pages/ComplaintForm'
+import FieldOfficerDashboard from './pages/FieldOfficerDashboard'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
+import TrackStatus from './pages/TrackStatus'
+import { ErrorNotice, LoadingState } from './components/DashboardComponents'
 
-function App() {
-  const [count, setCount] = useState(0)
+const DASHBOARD_ROUTES = {
+  CITIZEN: { path: '/dashboard/citizen', component: CitizenDashboard },
+  FIELD_OFFICER: { path: '/dashboard/field-officer', component: FieldOfficerDashboard },
+  WARD_ADMIN: { path: '/dashboard/ward-admin', component: AdminPanel },
+  SUPER_ADMIN: { path: '/dashboard/super-admin', component: AdminPanel },
+}
 
+function Redirect({ to }) {
+  const { navigate } = useNavigation()
+  useEffect(() => navigate(to, { replace: true }), [navigate, to])
+  return <LoadingState label="Opening your workspace…" />
+}
+
+function ProtectedRoute({ allowedRole, children }) {
+  const { user, loading, sessionError, reloadUser } = useAuth()
+  if (loading) return <LoadingState label="Checking your session…" />
+  if (sessionError) {
+    return (
+      <div className="full-page-state">
+        <ErrorNotice message={`Unable to verify your session: ${sessionError}`} onRetry={reloadUser} />
+      </div>
+    )
+  }
+  if (!user) return <Redirect to="/login" />
+
+  const role = normalizeRole(user.role)
+  if (allowedRole && role !== allowedRole) {
+    return <Redirect to={DASHBOARD_ROUTES[role]?.path || '/login'} />
+  }
+  return children
+}
+
+function DashboardHome() {
+  const { user } = useAuth()
+  const Dashboard = DASHBOARD_ROUTES[normalizeRole(user.role)]?.component
+  return Dashboard ? <Dashboard /> : <p className="error-notice">Your account role is not supported.</p>
+}
+
+function LandingPage() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <main className="landing-page">
+      <header className="public-header">
+        <Link className="brand" to="/">
+          <span className="brand-mark">C</span>
+          <span>Civic<span className="brand-accent">Resolve</span></span>
+        </Link>
+        <Link className="text-link" to="/login">Sign in</Link>
+      </header>
+      <section className="landing-hero">
+        <p className="eyebrow">A better way to make things better</p>
+        <h1>Local issues.<br /><span>Visible progress.</span></h1>
+        <p className="landing-copy">
+          Report civic concerns, follow their progress, and work together toward a cleaner, safer community.
+        </p>
+        <div className="dashboard-actions">
+          <Link className="button button-primary" to="/login">Open your dashboard</Link>
+          <Link className="button button-secondary" to="/track">Track a complaint</Link>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
+        <div className="landing-metrics">
+          <div><strong>One portal</strong><span>for every neighborhood</span></div>
+          <div><strong>Clear updates</strong><span>from submission to resolution</span></div>
+          <div><strong>Accountable action</strong><span>for civic teams</span></div>
         </div>
       </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    </main>
   )
 }
 
-export default App
+function NotFound() {
+  return (
+    <main className="public-page">
+      <div className="public-content">
+        <p className="eyebrow">404 · Page not found</p>
+        <h1>This path is unavailable</h1>
+        <Link className="button button-primary" to="/">Return home</Link>
+      </div>
+    </main>
+  )
+}
+
+function ApplicationRoutes() {
+  const { location } = useNavigation()
+  const { user, loading, sessionError } = useAuth()
+  const path = location.split(/[?#]/)[0]
+
+  if (path === '/login') {
+    if (loading) return <LoadingState label="Checking your session…" />
+    if (user && !sessionError) {
+      return <Redirect to={DASHBOARD_ROUTES[normalizeRole(user.role)]?.path || '/'} />
+    }
+    return <Login />
+  }
+  if (path === '/signup') {
+    if (loading) return <LoadingState label="Checking your session…" />
+    if (user && !sessionError) {
+      return <Redirect to={DASHBOARD_ROUTES[normalizeRole(user.role)]?.path || '/'} />
+    }
+    return <Signup />
+  }
+  if (path === '/track') return <TrackStatus />
+  if (path === '/') {
+    if (loading) return <LoadingState label="Loading Civic Resolve…" />
+    if (user && !sessionError) {
+      return <Redirect to={DASHBOARD_ROUTES[normalizeRole(user.role)]?.path || '/login'} />
+    }
+    return <LandingPage />
+  }
+  if (path === '/dashboard') {
+    return <ProtectedRoute><DashboardHome /></ProtectedRoute>
+  }
+  if (path === '/dashboard/citizen') {
+    return <ProtectedRoute allowedRole="CITIZEN"><CitizenDashboard /></ProtectedRoute>
+  }
+  if (path === '/dashboard/field-officer') {
+    return <ProtectedRoute allowedRole="FIELD_OFFICER"><FieldOfficerDashboard /></ProtectedRoute>
+  }
+  if (path === '/dashboard/ward-admin') {
+    return <ProtectedRoute allowedRole="WARD_ADMIN"><AdminPanel /></ProtectedRoute>
+  }
+  if (path === '/dashboard/super-admin') {
+    return <ProtectedRoute allowedRole="SUPER_ADMIN"><AdminPanel /></ProtectedRoute>
+  }
+  if (path === '/complaints/new') {
+    return <ProtectedRoute allowedRole="CITIZEN"><ComplaintForm /></ProtectedRoute>
+  }
+  return <NotFound />
+}
+
+export default function App() {
+  return (
+    <NavigationProvider>
+      <AuthProvider>
+        <ApplicationRoutes />
+      </AuthProvider>
+    </NavigationProvider>
+  )
+}
